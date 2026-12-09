@@ -181,11 +181,26 @@ def solve_one(C, items):
         sum_v += v
     # Per-case dispatch using the four bounds in RULES.txt.
     # Every case meets at least one bound, so the chosen method is fast.
+    # When both DP bounds apply, pick the cheaper DP instead of
+    # always preferring DP by weight: e.g. C=20000, sum_v=100, m=100
+    # costs 2,000,000 cells by weight but only 10,000 by value.
+    cost_w = m * C if m * C <= 2000000 else None
+    cost_v = m * sum_v if m * sum_v <= 2000000 else None
     if m <= 30:
+        mitm_cost = 1 << (m // 2 + 1)
+        cheapest_dp = None
+        if cost_w is not None:
+            cheapest_dp = cost_w
+        if cost_v is not None and (cheapest_dp is None or cost_v < cheapest_dp):
+            cheapest_dp = cost_v
+        if cheapest_dp is not None and cheapest_dp < mitm_cost:
+            if cost_v is not None and cost_v <= (cost_w if cost_w is not None else cost_v):
+                return zero_val + _dp_by_value(filtered, C, sum_v)
+            return zero_val + _dp_by_weight(filtered, C)
         return zero_val + _mitm(filtered, C)
-    if m * C <= 2000000:
+    if cost_w is not None and (cost_v is None or cost_w <= cost_v):
         return zero_val + _dp_by_weight(filtered, C)
-    if m * sum_v <= 2000000:
+    if cost_v is not None:
         return zero_val + _dp_by_value(filtered, C, sum_v)
     # Fallback (should not happen under the RULES guarantee):
     # total weight fits was already checked, so use sparse DP.
